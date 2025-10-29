@@ -12,7 +12,6 @@
  * 
  * TOTAL: 100 points
  */
-
 require('dotenv').config();
 const axios = require('axios');
 const helpers = require('./api-helpers');
@@ -47,22 +46,23 @@ async function fetchNews() {
     try {
         // TODO: Define the API endpoint
         // HINT: https://newsapi.org/v2/top-headlines
-        const url = '';
+        const url = 'https://newsapi.org/v2/top-headlines';
         
         // TODO: Set up query parameters
         // HINT: You need apiKey, country ('us'), category ('technology'), pageSize (5)
         const params = {
             apiKey: process.env.NEWSAPI_KEY,
-            // Add more parameters here
+            country: process.env.NEWS_COUNTRY,
+            category: process.env.NEWS_CATEGORY,
+            pageSize: 5
         };
-        
         // TODO: Make the GET request
         // HINT: await axios.get(url, { params })
-        const response = null;
+        const response = await axios.get(url, { params });
         
         // TODO: Extract articles from response
         // HINT: response.data.articles
-        const articles = [];
+        const articles = response.data.articles;
         
         helpers.logSuccess(`Fetched ${articles.length} news articles`);
         
@@ -84,7 +84,7 @@ async function fetchNews() {
 // ========================================
 
 /**
- * Use OpenAI to generate an engaging podcast script
+ * Use Gemini to generate an engaging podcast script
  * 
  * BACKEND CONCEPTS LEARNED:
  * - HTTP POST requests
@@ -93,12 +93,12 @@ async function fetchNews() {
  * - Working with AI APIs
  * - File system operations
  * 
- * API Documentation: https://platform.openai.com/docs/api-reference/chat
+ * API Documentation: https://ai.google.dev/gemini-api/docs
  * 
  * TODO: Complete this function to:
  * 1. Format articles into readable text (use helper)
  * 2. Create a prompt for the AI (use helper)
- * 3. Define the OpenAI endpoint
+ * 3. Define the Gemini endpoint
  * 4. Set up authentication headers
  * 5. Create the request body with model and messages
  * 6. Make a POST request
@@ -110,59 +110,41 @@ async function fetchNews() {
  * @returns {Promise<string>} - Generated podcast script
  */
 async function generateScript(articles) {
-    helpers.logStep(2, 'Generating podcast script with OpenAI');
-    
+    helpers.logStep(2, 'Generating podcast script with Gemini');
     try {
         // TODO: Format articles for the AI
         // HINT: Use helpers.formatArticlesForSummary(articles)
-        const formattedNews = '';
+        const formattedNews = helpers.formatArticlesForSummary(articles);
         
         // TODO: Create the AI prompt
         // HINT: Use helpers.createPodcastPrompt(formattedNews)
-        const prompt = '';
-        
-        // TODO: Define the OpenAI endpoint
-        // HINT: https://api.openai.com/v1/chat/completions
-        const url = '';
-        
-        // TODO: Set up request headers
-        // HINT: Need Authorization: Bearer YOUR_API_KEY and Content-Type: application/json
+        const prompt = helpers.createPodcastPrompt(formattedNews);
+        const url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent"
         const headers = {
-            // Add headers here
+            'x-goog-api-key': process.env.GEMINI_API_KEY,
+            'Content-Type': 'application/json'
         };
-        
-        // TODO: Create the request body
-        // HINT: Need model (use 'gpt-3.5-turbo'), messages array, temperature (0.7), max_tokens (500)
         const data = {
-            model: 'gpt-3.5-turbo',
-            messages: [
-                {
-                    role: 'user',
-                    content: prompt
+            "contents": {
+                "parts": {
+                    "text": prompt
                 }
-            ],
-            temperature: 0.7,
-            max_tokens: 500
-        };
-        
-        // TODO: Make the POST request
-        // HINT: await axios.post(url, data, { headers })
-        const response = null;
-        
+            }
+        }
+        const response = await axios.post(url,data,{headers})
         // TODO: Extract the script text
-        // HINT: response.data.choices[0].message.content
-        const script = '';
+        const script = response.data.candidates[0].content.parts[0].text;
         
         helpers.logSuccess('Podcast script generated');
-        console.log(`   Script length: ${script.length} characters`);
+        console.log(`Script length: ${script.length} characters`);
         
         // TODO: Save the script to a file
         // HINT: Use helpers.saveTextFile(script, 'podcast-script.txt')
-        
+        helpers.saveTextFile(script, 'podcast-script.txt');
         return script;
         
     } catch (error) {
-        helpers.handleApiError(error, 'OpenAI');
+        helpers.handleApiError(error, 'Gemini');
         throw new Error('Failed to generate podcast script');
     }
 }
@@ -200,12 +182,10 @@ async function generateAudio(text) {
     try {
         // TODO: Get the voice ID from environment or use default
         // HINT: process.env.PODCAST_VOICE_ID || '21m00Tcm4TlvDq8ikWAM'
-        const voiceId = '21m00Tcm4TlvDq8ikWAM';
-        
+        const voiceId = process.env.PODCAST_VOICE_ID || '21m00Tcm4TlvDq8ikWAM';
         // TODO: Construct the URL with voice ID
         // HINT: `https://api.elevenlabs.io/v1/text-to-speech/${voiceId}`
-        const url = '';
-        
+        const url = `https://api.elevenlabs.io/v1/text-to-speech/${voiceId}`;
         // TODO: Set up headers (IMPORTANT: ElevenLabs uses 'xi-api-key', not 'Authorization'!)
         const headers = {
             'xi-api-key': process.env.ELEVENLABS_API_KEY,
@@ -225,15 +205,15 @@ async function generateAudio(text) {
         
         // TODO: Make the POST request (IMPORTANT: Must use responseType: 'arraybuffer'!)
         // HINT: await axios.post(url, data, { headers, responseType: 'arraybuffer' })
-        const response = null;
+        const response = await axios.post(url, data, { headers, responseType: 'arraybuffer' });
         
         // TODO: Generate a filename with timestamp
         // HINT: Use helpers.generateTimestampedFilename('podcast', 'mp3')
-        const filename = 'podcast.mp3';
+        const filename = helpers.generateTimestampedFilename('podcast', 'mp3');
         
         // TODO: Save the audio file
         // HINT: Use helpers.saveAudioFile(response.data, filename)
-        const filePath = '';
+        const filePath = helpers.saveAudioFile(response.data, filename);
         
         helpers.logSuccess(`Audio generated: ${filename}`);
         
@@ -276,7 +256,7 @@ async function generatePodcast() {
     try {
         // TODO: Validate environment variables
         // HINT: Use helpers.validateEnvironmentVariables() with array of required vars
-        const requiredVars = ['NEWSAPI_KEY', 'OPENAI_API_KEY', 'ELEVENLABS_API_KEY'];
+        const requiredVars = ['NEWSAPI_KEY', 'GEMINI_API_KEY', 'ELEVENLABS_API_KEY'];
         
         const validation = helpers.validateEnvironmentVariables(requiredVars);
         
@@ -291,7 +271,7 @@ async function generatePodcast() {
         
         // TODO: Fetch news articles
         // HINT: await fetchNews()
-        const articles = null;
+        const articles = await fetchNews();
         
         // TODO: Validate we got articles
         if (!articles || articles.length === 0) {
@@ -300,7 +280,7 @@ async function generatePodcast() {
         
         // TODO: Generate podcast script
         // HINT: await generateScript(articles)
-        const script = null;
+        const script = await generateScript(articles);
         
         // TODO: Validate we got a script
         if (!script || script.length === 0) {
@@ -309,7 +289,7 @@ async function generatePodcast() {
         
         // TODO: Generate audio
         // HINT: await generateAudio(script)
-        const audioFilePath = null;
+        const audioFilePath = await generateAudio(script);
         
         // TODO: Validate we got an audio file
         if (!audioFilePath) {
